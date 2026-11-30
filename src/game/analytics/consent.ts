@@ -1,6 +1,7 @@
 /**
- * Whether analytics is on for this browser. It is on unless the player turned it off or the browser sent
- * Global Privacy Control. The choice is kept per browser, apart from the other saves; 'unset' counts as on.
+ * Whether analytics is on for this browser. It is off by default until the player opts in, and stays off
+ * if the browser sent Global Privacy Control. The choice is kept per browser, apart from the other saves;
+ * 'unset' counts as off (strict opt-in).
  */
 import { shallowRef } from 'vue';
 import type { ShallowRef } from 'vue';
@@ -51,7 +52,7 @@ export interface Consent {
   readonly status: ShallowRef<ConsentStatus>;
   /** The browser said no for the player, so analytics stays off and the toggle is disabled. */
   readonly optedOut: boolean;
-  /** True unless the player turned it off, and never under a browser opt-out. */
+  /** True only after the player explicitly opted in, and never under a browser opt-out. */
   allowed(): boolean;
   grant(): void;
   deny(): void;
@@ -89,7 +90,7 @@ export function createConsent(options: ConsentOptions = {}): Consent {
   return {
     status,
     optedOut,
-    allowed: () => status.value !== 'denied' && !optedOut,
+    allowed: () => status.value === 'granted' && !optedOut,
     grant: () => answer('granted'),
     deny: () => answer('denied'),
     subscribe: (listener) => void listeners.push(listener),

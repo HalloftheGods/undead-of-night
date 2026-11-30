@@ -14,10 +14,10 @@ function memoryStore(initial: Record<string, string> = {}) {
 }
 
 describe('analytics consent', () => {
-  it('is on by default, with no prompt to answer', () => {
+  it('is off by default until the player opts in, with no prompt to answer', () => {
     const consent = createConsent({ store: memoryStore(), optedOut: false });
     expect(consent.status.value).toBe('unset');
-    expect(consent.allowed()).toBe(true);
+    expect(consent.allowed()).toBe(false);
     expect('prompting' in consent).toBe(false);
   });
 
@@ -28,7 +28,7 @@ describe('analytics consent', () => {
     expect(consent.allowed()).toBe(false);
   });
 
-  it('loads an old save that has never heard of analytics as on', () => {
+  it('loads an old save that has never heard of analytics as unset (off)', () => {
     const store = memoryStore({ 'outbreak.prefs': '{"callsign":"ZED","serverAddress":""}' });
     expect(loadConsent(store)).toBe('unset');
   });

@@ -87,7 +87,7 @@ export function createSender(options: SenderOptions): Sender {
   function onConsent(status: ConsentStatus): void {
     try {
       if (isBlockedHere) return;
-      const isYes = status !== 'denied';
+      const isYes = status === 'granted';
       const turnsOn = isYes ? resume : stop;
       turnsOn(page);
     } catch {
@@ -96,7 +96,7 @@ export function createSender(options: SenderOptions): Sender {
   }
 
   consent.subscribe(onConsent);
-  // Analytics is on unless the player or their browser said no: the script loads with the page.
+  // Analytics is off until the player explicitly opts in.
   if (consent.allowed()) onConsent('granted');
 
   function track(name: string, raw: Readonly<Record<string, unknown>> = {}): void {

@@ -17,7 +17,7 @@ export const PRIVACY_SECTIONS: readonly PrivacySection[] = [
   {
     heading: 'Your choice',
     lines: [
-      'Analytics is on by default. Gameplay stats go to Google Analytics unless you turn it off in Options.',
+      'Analytics is off by default. Gameplay stats go to Google Analytics only if you turn it on in Options.',
       'If your browser sends the Global Privacy Control signal, the game treats that as off and sends nothing. Options shows it as off.',
       'Your choice is saved in this browser only. You can change it any time in Options.',
     ],

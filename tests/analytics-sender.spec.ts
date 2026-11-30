@@ -46,11 +46,11 @@ describe('analytics sender', () => {
     expect(html).not.toContain('gtag(');
   });
 
-  it('sends by default, with no answer needed', () => {
+  it('makes no request by default until the player explicitly opts in', () => {
     const { sender, scripts, sent } = setup();
     sender.track('title_view');
-    expect(scripts).toEqual(['https://www.googletagmanager.com/gtag/js?id=G-6D3R9CK91X']);
-    expect(sent()).toEqual([['event', 'title_view', {}]]);
+    expect(scripts).toEqual([]);
+    expect(sent()).toEqual([]);
   });
 
   it('makes no request when a saved off is loaded', () => {
@@ -120,11 +120,10 @@ describe('analytics sender', () => {
     }
   });
 
-  it('in a dev build only logs what it would send', () => {
+  it('in a dev build only logs what it would send once opted in', () => {
     const { sender, consent, scripts, logs } = setup({ dev: true });
     sender.track('title_view');
-    expect(logs).toEqual([['[analytics] would send title_view', {}]]);
-    logs.length = 0;
+    expect(logs).toEqual([]);
     consent.grant();
     sender.track('run_start', { mode: 'coop', callsign: 'ZED' });
     expect(scripts).toEqual([]);
