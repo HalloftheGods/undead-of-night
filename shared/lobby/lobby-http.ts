@@ -1,10 +1,18 @@
 // The JSON bodies of the Lobby's HTTP API (/v1), and their runtime guards. The Worker and the browser both import them.
 import { cleanCallsign } from '../callsign.ts';
 import { isCharacterIndex } from '../characters.ts';
-import { isDifficultyId, type DifficultyId } from '../difficulty.ts';
 import { isGameStyle, type GameStyle } from '../game-style.ts';
 import { normalizeRoomCode } from './room-code.ts';
-import { DEFAULT_GAME_ID, MAX_AVOID, type GameId, type HostDevice, type MatchRequest, type Visibility } from './types.ts';
+import {
+  DEFAULT_GAME_ID,
+  isRoomDifficulty,
+  MAX_AVOID,
+  type GameId,
+  type HostDevice,
+  type MatchRequest,
+  type RoomDifficulty,
+  type Visibility,
+} from './types.ts';
 
 /** A request body larger than this is refused before it is parsed. */
 export const LOBBY_BODY_MAX_BYTES = 4096;
@@ -17,7 +25,7 @@ export interface CreateRoomRequest {
   readonly game?: GameId;
   readonly protocol: number;
   readonly style: GameStyle;
-  readonly difficulty: DifficultyId;
+  readonly difficulty: RoomDifficulty;
   readonly visibility: Visibility;
   readonly device: HostDevice;
   /** The host's callsign, shown on a private room's card. A public room never carries one. */
@@ -52,7 +60,7 @@ export function parseCreateRoom(value: unknown): CreateRoomRequest | null {
   const isBadGame = game !== undefined && !isGameId(game);
   if (isBadGame) return null;
   const resolvedGame: GameId = game ?? DEFAULT_GAME_ID;
-  const shapeOk = isProtocol(protocol) && isGameStyle(style) && isDifficultyId(difficulty);
+  const shapeOk = isProtocol(protocol) && isGameStyle(style) && isRoomDifficulty(resolvedGame, difficulty);
   const isBadShape = !shapeOk || !isVisibility(visibility) || !isHostDevice(device);
   if (isBadShape) return null;
   const isBadLabel = label !== undefined && typeof label !== 'string';
@@ -69,7 +77,7 @@ export function parseMatchRequest(value: unknown): MatchRequest | null {
   const isBadGame = game !== undefined && !isGameId(game);
   if (isBadGame) return null;
   const resolvedGame: GameId = game ?? DEFAULT_GAME_ID;
-  const isBadShape = !isProtocol(protocol) || !isGameStyle(style) || !isDifficultyId(difficulty) || !isCharacterIndex(character);
+  const isBadShape = !isProtocol(protocol) || !isGameStyle(style) || !isRoomDifficulty(resolvedGame, difficulty) || !isCharacterIndex(character);
   if (isBadShape) return null;
   const isBadHighest = highest !== undefined && !isWhole(highest, 1, HIGHEST_MAX);
   if (isBadHighest) return null;

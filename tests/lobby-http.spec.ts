@@ -72,3 +72,12 @@ describe('parseMatchRequest', () => {
     }
   });
 });
+
+describe('per-game difficulty', () => {
+  it('takes 2141 rooms at its one arcade difficulty, and refuses an Undead difficulty name there', () => {
+    const arcade = { game: '2141', protocol: 1, style: 'arcade', difficulty: 'normal', visibility: 'private', device: 'desktop' };
+    expect(parseCreateRoom(arcade)).toEqual(arcade);
+    expect(parseCreateRoom({ ...arcade, difficulty: 'stay_close' })).toBeNull();
+    expect(parseCreateRoom({ ...room, difficulty: 'normal' })).toBeNull();
+  });
+});
