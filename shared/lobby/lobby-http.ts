@@ -4,7 +4,7 @@ import { isCharacterIndex } from '../characters.ts';
 import { isDifficultyId, type DifficultyId } from '../difficulty.ts';
 import { isGameStyle, type GameStyle } from '../game-style.ts';
 import { normalizeRoomCode } from './room-code.ts';
-import { MAX_AVOID, type HostDevice, type MatchRequest, type Visibility } from './types.ts';
+import { DEFAULT_GAME_ID, MAX_AVOID, type GameId, type HostDevice, type MatchRequest, type Visibility } from './types.ts';
 
 /** A request body larger than this is refused before it is parsed. */
 export const LOBBY_BODY_MAX_BYTES = 4096;
@@ -14,6 +14,7 @@ const PROTOCOL_MAX = 9999;
 
 /** The JSON body of POST /v1/rooms. */
 export interface CreateRoomRequest {
+  readonly game?: GameId;
   readonly protocol: number;
   readonly style: GameStyle;
   readonly difficulty: DifficultyId;
@@ -40,19 +41,23 @@ const isRaw = (value: unknown): value is Raw => typeof value === 'object' && val
 const isWhole = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 
+export const isGameId = (value: unknown): value is GameId => value === 'undead' || value === '2141';
 export const isProtocol = (value: unknown): value is number => isWhole(value, 1, PROTOCOL_MAX);
 export const isVisibility = (value: unknown): value is Visibility => value === 'public' || value === 'private';
 export const isHostDevice = (value: unknown): value is HostDevice => value === 'desktop' || value === 'phone';
 
 export function parseCreateRoom(value: unknown): CreateRoomRequest | null {
   if (!isRaw(value)) return null;
-  const { protocol, style, difficulty, visibility, device, label } = value;
+  const { game, protocol, style, difficulty, visibility, device, label } = value;
+  const isBadGame = game !== undefined && !isGameId(game);
+  if (isBadGame) return null;
+  const resolvedGame: GameId = game ?? DEFAULT_GAME_ID;
   const shapeOk = isProtocol(protocol) && isGameStyle(style) && isDifficultyId(difficulty);
   const isBadShape = !shapeOk || !isVisibility(visibility) || !isHostDevice(device);
   if (isBadShape) return null;
   const isBadLabel = label !== undefined && typeof label !== 'string';
   if (isBadLabel) return null;
-  const base = { protocol, style, difficulty, visibility, device };
+  const base = { game: resolvedGame, protocol, style, difficulty, visibility, device };
   const cleaned = visibility === 'private' && label ? cleanCallsign(label) : '';
   return cleaned ? { ...base, label: cleaned } : base;
 }
@@ -60,7 +65,10 @@ export function parseCreateRoom(value: unknown): CreateRoomRequest | null {
 /** Codes in `avoid` that are not room codes are dropped, not refused: an old client may hold one. */
 export function parseMatchRequest(value: unknown): MatchRequest | null {
   if (!isRaw(value)) return null;
-  const { protocol, style, difficulty, character, highest, avoid, device } = value;
+  const { game, protocol, style, difficulty, character, highest, avoid, device } = value;
+  const isBadGame = game !== undefined && !isGameId(game);
+  if (isBadGame) return null;
+  const resolvedGame: GameId = game ?? DEFAULT_GAME_ID;
   const isBadShape = !isProtocol(protocol) || !isGameStyle(style) || !isDifficultyId(difficulty) || !isCharacterIndex(character);
   if (isBadShape) return null;
   const isBadHighest = highest !== undefined && !isWhole(highest, 1, HIGHEST_MAX);
@@ -74,6 +82,7 @@ export function parseMatchRequest(value: unknown): MatchRequest | null {
     return check.ok ? [check.code] : [];
   });
   return {
+    game: resolvedGame,
     protocol,
     style,
     difficulty,

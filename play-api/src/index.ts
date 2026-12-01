@@ -42,14 +42,21 @@ async function openSocket(request: Request, env: Env, code: string, role: Socket
 
 async function listRooms(request: Request, env: Env, cors: Record<string, string>, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
-  const cacheKey = new Request(`${url.origin}/v1/rooms?style=${url.searchParams.get('style') ?? ''}&protocol=${url.searchParams.get('protocol') ?? ''}`);
+  const gameParam = url.searchParams.get('game');
+  const cacheKey = new Request(
+    `${url.origin}/v1/rooms?game=${gameParam ?? ''}&style=${url.searchParams.get('style') ?? ''}&protocol=${url.searchParams.get('protocol') ?? ''}`,
+  );
   const cache = (caches as unknown as { default: Cache }).default;
   const cached = await cache.match(cacheKey);
   const fresh = cached ?? null;
   const body = fresh
     ? await fresh.text()
     : JSON.stringify(
-        await lobbyOf(env).listRooms(url.searchParams.get('style'), url.searchParams.has('protocol') ? Number(url.searchParams.get('protocol')) : null),
+        await lobbyOf(env).listRooms(
+          url.searchParams.get('style'),
+          url.searchParams.has('protocol') ? Number(url.searchParams.get('protocol')) : null,
+          gameParam,
+        ),
       );
   if (!fresh) {
     const stored = new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${LIST_CACHE_S}` } });

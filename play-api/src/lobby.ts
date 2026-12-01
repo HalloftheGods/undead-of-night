@@ -9,7 +9,7 @@ import type { RoomReport } from '../../shared/lobby/lobby-protocol.ts';
 import { findOrCreate } from '../../shared/lobby/match.ts';
 import { generateRoomCode, normalizeRoomCode } from '../../shared/lobby/room-code.ts';
 import { isStale, isTombstoned, SWEEP_AFTER_MS, TOMBSTONE_MS } from '../../shared/lobby/ttl.ts';
-import type { Continent, MatchResult, RoomCard, RoomListing } from '../../shared/lobby/types.ts';
+import { DEFAULT_GAME_ID, type Continent, type GameId, type MatchResult, type RoomCard, type RoomListing } from '../../shared/lobby/types.ts';
 import { logEvent, type Env, type SocketRole } from './env.ts';
 import { refusal, reply, type Reply } from './http.ts';
 import { ipKey, LOOKUP_MISS_COST, MAX_LIVE_ROOMS_PER_IP, newSalt, RateLimiter, saltDay } from './limits.ts';
@@ -26,6 +26,7 @@ export type SocketGate = { readonly ok: true; readonly code: string; readonly ip
 
 interface ListingRow {
   code: string;
+  game: string;
   protocol: number;
   style: string;
   difficulty: string;
@@ -54,6 +55,7 @@ interface Listed {
 function fromRow(row: ListingRow): Listed {
   const listing = {
     code: row.code,
+    game: (row.game || DEFAULT_GAME_ID) as GameId,
     protocol: row.protocol,
     style: row.style,
     difficulty: row.difficulty,
@@ -77,6 +79,7 @@ function fromRow(row: ListingRow): Listed {
 export function toCard({ listing, hostLabel }: Listed): RoomCard {
   const card: RoomCard = {
     code: listing.code,
+    game: listing.game ?? DEFAULT_GAME_ID,
     protocol: listing.protocol,
     style: listing.style,
     difficulty: listing.difficulty,
@@ -112,11 +115,16 @@ export class Lobby extends DurableObject<Env> {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS listings (
-      code TEXT PRIMARY KEY, protocol INTEGER NOT NULL, style TEXT NOT NULL, difficulty TEXT NOT NULL,
+      code TEXT PRIMARY KEY, game TEXT NOT NULL DEFAULT 'undead', protocol INTEGER NOT NULL, style TEXT NOT NULL, difficulty TEXT NOT NULL,
       visibility TEXT NOT NULL, device TEXT NOT NULL, continent TEXT NOT NULL, level INTEGER NOT NULL,
       highest INTEGER NOT NULL, seats INTEGER NOT NULL, max_seats INTEGER NOT NULL, taken INTEGER NOT NULL,
       phase TEXT NOT NULL, locked INTEGER NOT NULL, hidden INTEGER NOT NULL, created_at INTEGER NOT NULL,
       seen_at INTEGER NOT NULL, host_label TEXT)`);
+    try {
+      this.sql.exec("ALTER TABLE listings ADD COLUMN game TEXT NOT NULL DEFAULT 'undead'");
+    } catch {
+      // chemx-allow: best-effort column already exists on migrated DO storage
+    }
     this.sql.exec('CREATE TABLE IF NOT EXISTS tombstones (code TEXT PRIMARY KEY, ended_at INTEGER NOT NULL)');
   }
 
@@ -161,6 +169,7 @@ export class Lobby extends DurableObject<Env> {
       return reply(200, result);
     }
     const create: CreateRoomRequest = {
+      game: request.game ?? DEFAULT_GAME_ID,
       protocol: request.protocol,
       style: request.style,
       difficulty: request.difficulty,
@@ -175,10 +184,12 @@ export class Lobby extends DurableObject<Env> {
   }
 
   /** Up to LIST_LIMIT public rooms someone could join now, youngest first. */
-  listRooms(style: string | null, protocol: number | null): RoomCard[] {
+  listRooms(style: string | null, protocol: number | null, game: string | null = null): RoomCard[] {
     const now = Date.now();
+    const targetGame = game || DEFAULT_GAME_ID;
     return this.rows('SELECT * FROM listings WHERE visibility = ? AND hidden = 0 AND locked = 0 ORDER BY created_at DESC', 'public')
       .filter(({ listing }) => !isStale(listing.seenAt, now) && listing.seats < listing.maxSeats)
+      .filter(({ listing }) => (listing.game ?? DEFAULT_GAME_ID) === targetGame)
       .filter(({ listing }) => (style === null || listing.style === style) && (protocol === null || listing.protocol === protocol))
       .slice(0, LIST_LIMIT)
       .map(toCard);
@@ -271,10 +282,11 @@ export class Lobby extends DurableObject<Env> {
     if (isCreateLimited) return { ok: false, status: 429, error: 'rate limited' };
     const code = this.freeCode(now);
     this.sql.exec(
-      `INSERT INTO listings (code, protocol, style, difficulty, visibility, device, continent, level, highest, seats,
+      `INSERT INTO listings (code, game, protocol, style, difficulty, visibility, device, continent, level, highest, seats,
         max_seats, taken, phase, locked, hidden, created_at, seen_at, host_label)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, 1, ?, 0, ?, 0, 0, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 1, ?, 0, ?, 0, 0, ?, ?, ?)`,
       code,
+      request.game ?? DEFAULT_GAME_ID,
       request.protocol,
       request.style,
       request.difficulty,

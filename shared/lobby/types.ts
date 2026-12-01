@@ -2,6 +2,10 @@
 import type { DifficultyId } from '../difficulty.ts';
 import type { GameStyle } from '../game-style.ts';
 
+/** Which game owns the room. Omitted by older Undead clients, which default to 'undead'. */
+export type GameId = 'undead' | '2141';
+export const DEFAULT_GAME_ID: GameId = 'undead';
+
 /** Public rooms are listed and matched; private rooms are reached by code only. */
 export type Visibility = 'public' | 'private';
 
@@ -17,6 +21,7 @@ export type HostDevice = 'desktop' | 'phone';
 /** The Lobby's row for one room. Never leaves the Lobby whole: continent and seenAt stay inside. */
 export interface RoomListing {
   readonly code: string;
+  readonly game?: GameId;
   readonly protocol: number;
   readonly style: GameStyle;
   readonly difficulty: DifficultyId;
@@ -42,6 +47,7 @@ export interface RoomListing {
 /** What a client may see of a room: no continent, no timestamps, and no callsign in a public room. */
 export interface RoomCard {
   readonly code: string;
+  readonly game?: GameId;
   readonly protocol: number;
   readonly style: GameStyle;
   readonly difficulty: DifficultyId;
@@ -66,6 +72,7 @@ export interface MusterSeat {
 
 /** The JSON body of POST /v1/match. */
 export interface MatchRequest {
+  readonly game?: GameId;
   readonly protocol: number;
   readonly style: GameStyle;
   readonly difficulty: DifficultyId;

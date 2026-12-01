@@ -1,6 +1,6 @@
 // Find a team: which open public rooms suit a player, best first. Pure: the Lobby passes its rows and the clock.
 import { DIFFICULTIES } from '../difficulty.ts';
-import type { Continent, MatchRequest, RoomListing } from './types.ts';
+import { DEFAULT_GAME_ID, type Continent, type MatchRequest, type RoomListing } from './types.ts';
 import { isStale } from './ttl.ts';
 
 /** Campaign: a room's furthest level must sit this far below and above the player's own. */
@@ -35,7 +35,9 @@ export function isOpenTo(room: RoomListing, request: MatchRequest, now: number):
   if (isUnlisted) return false;
   const isRoomFull = room.seats >= room.maxSeats;
   if (isRoomFull) return false;
-  const isOtherGame = room.protocol !== request.protocol || room.style !== request.style;
+  const roomGame = room.game ?? DEFAULT_GAME_ID;
+  const requestGame = request.game ?? DEFAULT_GAME_ID;
+  const isOtherGame = roomGame !== requestGame || room.protocol !== request.protocol || room.style !== request.style;
   if (isOtherGame) return false;
   if (request.avoid?.includes(room.code)) return false;
   const isSurvivorTaken = !hasFreeSurvivor(room, request.character);

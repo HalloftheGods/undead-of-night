@@ -13,7 +13,9 @@ export const playApi = defineWorker({
   env: {
     LOBBY: bindings.durableObject({ worker: "undead-play-api", exportName: "Lobby" }),
     ROOM: bindings.durableObject({ worker: "undead-play-api", exportName: "Room" }),
-    ALLOWED_ORIGINS: bindings.text("https://undeadofnight.forthexp.com,http://localhost:8096"),
+    ALLOWED_ORIGINS: bindings.text(
+      "https://undeadofnight.forthexp.com,https://2141.forthexp.com,http://localhost:8096,http://localhost:3000",
+    ),
     TURN_ENABLED: bindings.text("1"),
     TURN_KEY_ID: bindings.secret(),
     TURN_KEY_API_TOKEN: bindings.secret(),
